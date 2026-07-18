@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skill Gap Checker</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:20px}
+        .container{max-width:1200px;margin:0 auto;background:white;border-radius:20px;padding:40px;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+        h1{text-align:center;color:#333;margin-bottom:10px;font-size:2.5rem}
+        .subtitle{text-align:center;color:#666;margin-bottom:30px}
+        .input-section{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:30px}
+        .input-group{display:flex;flex-direction:column}
+        .input-group label{font-weight:600;color:#333;margin-bottom:8px}
+        .input-group input[type="file"]{padding:8px;border:2px solid #ddd;border-radius:10px;margin-bottom:10px;cursor:pointer}
+        .input-group input[type="file"]:hover{border-color:#667eea}
+        .input-group textarea{padding:12px;border:2px solid #ddd;border-radius:10px;font-size:14px;resize:vertical;min-height:200px;transition:border-color .3s;font-family:inherit}
+        .input-group textarea:focus{outline:none;border-color:#667eea}
+        .analyze-btn{display:block;margin:0 auto 30px;padding:15px 50px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:50px;font-size:18px;font-weight:600;cursor:pointer;transition:transform .3s,box-shadow .3s}
+        .analyze-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 20px rgba(102,126,234,0.4)}
+        .analyze-btn:disabled{opacity:.6;cursor:not-allowed}
+        .error{background:#fee;color:#c33;padding:12px;border-radius:8px;margin-bottom:20px;display:none}
+        .results{display:none;animation:slideUp .5s ease}
+        @keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+        .match-percentage{text-align:center;margin-bottom:30px}
+        .match-percentage .percentage{font-size:4rem;font-weight:bold;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .match-percentage .label{font-size:1.2rem;color:#666}
+        .skills-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px}
+        .skill-card{background:#f8f9fa;border-radius:12px;padding:20px;border:2px solid #e9ecef}
+        .skill-card h3{margin-bottom:12px;font-size:1.1rem}
+        .skill-card.matched{border-color:#28a745;background:#f0fff4}
+        .skill-card.matched h3{color:#28a745}
+        .skill-card.missing{border-color:#dc3545;background:#fff5f5}
+        .skill-card.missing h3{color:#dc3545}
+        .skill-card.all{border-color:#17a2b8;background:#f0f9ff}
+        .skill-card.all h3{color:#17a2b8}
+        .skill-list{display:flex;flex-wrap:wrap;gap:8px}
+        .skill-tag{background:white;padding:4px 12px;border-radius:20px;font-size:.9rem;border:1px solid #ddd}
+        .skill-tag.matched-tag{border-color:#28a745;color:#28a745}
+        .skill-tag.missing-tag{border-color:#dc3545;color:#dc3545}
+        .skill-tag.all-tag{border-color:#17a2b8;color:#17a2b8}
+        .loading{text-align:center;color:#666;font-size:1.1rem;display:none}
+        .spinner{border:4px solid #f3f3f3;border-top:4px solid #667eea;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin:20px auto}
+        @keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+        .file-upload-info{font-size:12px;color:#888;margin-top:5px}
+        @media(max-width:768px){.input-section{grid-template-columns:1fr}.skills-grid{grid-template-columns:1fr}.container{padding:20px}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Skill Gap Checker</h1>
+        <p class="subtitle">Upload Resume & Enter Job Description to find skill gaps</p>
+        
+        <div class="input-section">
+            <!-- Resume Upload Section -->
+            <div class="input-group">
+                <label for="resume">📄 Upload Resume (PDF/TXT)</label>
+                <input type="file" id="resumeFile" accept=".txt,.pdf" onchange="handleFileUpload('resume')">
+                <textarea id="resume" placeholder="Or paste resume text here..." rows="10"></textarea>
+                <div class="file-upload-info">Supported: .txt, .pdf</div>
+            </div>
+            
+            <!-- Job Description Manual Entry -->
+            <div class="input-group">
+                <label for="jd">💼 Job Description (Type manually)</label>
+                <textarea id="jd" placeholder="Paste job description here..." rows="10"></textarea>
+            </div>
+        </div>
+        
+        <button class="analyze-btn" onclick="analyze()">🔍 Analyze Gap</button>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Analyzing with AI...</p>
+        </div>
+        
+        <div class="error" id="error"></div>
+        
+        <div class="results" id="results">
+            <div class="match-percentage">
+                <div class="percentage" id="matchPercentage">0%</div>
+                <div class="label">Match Percentage</div>
+            </div>
+            
+            <div class="skills-grid">
+                <div class="skill-card matched">
+                    <h3>✅ Matched Skills</h3>
+                    <div class="skill-list" id="matchedSkills">
+                        <span class="skill-tag matched-tag">No matched skills</span>
+                    </div>
+                </div>
+                
+                <div class="skill-card missing">
+                    <h3>❌ Missing Skills</h3>
+                    <div class="skill-list" id="missingSkills">
+                        <span class="skill-tag missing-tag">No missing skills</span>
+                    </div>
+                </div>
+                
+                <div class="skill-card all">
+                    <h3>📋 All Skills</h3>
+                    <div style="margin-bottom:8px">
+                        <strong>Resume:</strong>
+                        <div class="skill-list" id="resumeSkills">
+                            <span class="skill-tag all-tag">None</span>
+                        </div>
+                    </div>
+                    <div>
+                        <strong>Job Description:</strong>
+                        <div class="skill-list" id="jdSkills">
+                            <span class="skill-tag all-tag">None</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // File upload function
+        function handleFileUpload(fieldId) {
+            const fileInput = document.getElementById(fieldId + 'File');
+            const textarea = document.getElementById(fieldId);
+            
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                
+                // Show file name
+                const fileInfo = document.createElement('div');
+                fileInfo.style.cssText = 'font-size:12px;color:#28a745;margin-bottom:5px;';
+                fileInfo.textContent = '📎 ' + file.name + ' (' + (file.size/1024).toFixed(1) + ' KB)';
+                
+                // Remove old info if exists
+                const oldInfo = fileInput.parentElement.querySelector('.file-info');
+                if (oldInfo) oldInfo.remove();
+                
+                fileInfo.className = 'file-info';
+                fileInput.parentElement.insertBefore(fileInfo, fileInput.nextSibling);
+            }
+        }
+        
+        async function analyze() {
+            const resumeText = document.getElementById('resume').value.trim();
+            const jd = document.getElementById('jd').value.trim();
+            const fileInput = document.getElementById('resumeFile');
+            
+            // If file is selected, send file to backend
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                const formData = new FormData();
+                formData.append('resume_file', file);
+                formData.append('jd', jd);
+                
+                hideError();
+                showLoading(true);
+                hideResults();
+                
+                try {
+                    const response = await fetch('/api/analyze', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        displayResults(data);
+                    } else {
+                        showError(data.error || 'Something went wrong.');
+                    }
+                } catch (error) {
+                    showError('Failed to connect to server.');
+                } finally {
+                    showLoading(false);
+                }
+            } 
+            // If text is entered manually
+            else if (resumeText && jd) {
+                hideError();
+                showLoading(true);
+                hideResults();
+                
+                try {
+                    const response = await fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ resume: resumeText, jd: jd })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        displayResults(data);
+                    } else {
+                        showError(data.error || 'Something went wrong.');
+                    }
+                } catch (error) {
+                    showError('Failed to connect to server.');
+                } finally {
+                    showLoading(false);
+                }
+            } else {
+                showError('Please upload Resume or enter text.');
+            }
+        }
+        
+        function displayResults(data){
+            document.getElementById('matchPercentage').textContent = data.match_percentage + '%';
+            
+            const mc = document.getElementById('matchedSkills');
+            if(data.matched_skills && data.matched_skills.length > 0){
+                mc.innerHTML = data.matched_skills.map(s => '<span class="skill-tag matched-tag">' + s + '</span>').join('');
+            } else {
+                mc.innerHTML = '<span class="skill-tag matched-tag">No matched skills found</span>';
+            }
+            
+            const mic = document.getElementById('missingSkills');
+            if(data.missing_skills && data.missing_skills.length > 0){
+                mic.innerHTML = data.missing_skills.map(s => '<span class="skill-tag missing-tag">' + s + '</span>').join('');
+            } else {
+                mic.innerHTML = '<span class="skill-tag missing-tag">No missing skills - Perfect match!</span>';
+            }
+            
+            const rc = document.getElementById('resumeSkills');
+            if(data.resume_skills && data.resume_skills.length > 0){
+                rc.innerHTML = data.resume_skills.map(s => '<span class="skill-tag all-tag">' + s + '</span>').join('');
+            } else {
+                rc.innerHTML = '<span class="skill-tag all-tag">No skills found</span>';
+            }
+            
+            const jc = document.getElementById('jdSkills');
+            if(data.jd_skills && data.jd_skills.length > 0){
+                jc.innerHTML = data.jd_skills.map(s => '<span class="skill-tag all-tag">' + s + '</span>').join('');
+            } else {
+                jc.innerHTML = '<span class="skill-tag all-tag">No skills found</span>';
+            }
+            
+            showResults();
+        }
+        
+        function showLoading(s){
+            document.getElementById('loading').style.display = s ? 'block' : 'none';
+            document.querySelector('.analyze-btn').disabled = s;
+        }
+        
+        function showError(m){
+            const e = document.getElementById('error');
+            e.textContent = m;
+            e.style.display = 'block';
+        }
+        
+        function hideError(){
+            document.getElementById('error').style.display = 'none';
+        }
+        
+        function showResults(){
+            document.getElementById('results').style.display = 'block';
+        }
+        
+        function hideResults(){
+            document.getElementById('results').style.display = 'none';
+        }
+        
+        document.querySelectorAll('textarea').forEach(t => {
+            t.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = this.scrollHeight + 'px';
+            });
+        });
+    </script>
+</body>
+</html>
